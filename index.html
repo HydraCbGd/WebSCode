@@ -1,0 +1,781 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSCode</title>
+    
+    <!-- Ace Editor para el editor de código y JSZip para la exportación/importación -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/ace.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/ext-modelist.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/theme-monokai.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/theme-chrome.min.js"></script>
+
+    <style>
+        :root {
+            /* Variables Tema Oscuro (Por defecto) */
+            --vscode-bg: #1e1e1e;
+            --vscode-sidebar: #252526;
+            --vscode-topbar: #323233;
+            --vscode-text: #cccccc;
+            --vscode-hover: #2a2d2e;
+            --vscode-active: #004d80;
+            --vscode-accent: #007acc;
+            --vscode-input-bg: #3c3c3c;
+            --vscode-border: #454545;
+            --vscode-brand: #ffffff;
+            --shadow-menu: rgba(0,0,0,0.4);
+        }
+
+        body.light-mode {
+            /* Variables Tema Claro */
+            --vscode-bg: #ffffff;
+            --vscode-sidebar: #f3f3f3;
+            --vscode-topbar: #e8e8e8;
+            --vscode-text: #333333;
+            --vscode-hover: #e1e1e1;
+            --vscode-active: #0060a0;
+            --vscode-accent: #007acc;
+            --vscode-input-bg: #ffffff;
+            --vscode-border: #cccccc;
+            --vscode-brand: #333333;
+            --shadow-menu: rgba(0,0,0,0.15);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--vscode-bg);
+            color: var(--vscode-text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        /* Barra Superior */
+        .top-bar {
+            background-color: var(--vscode-topbar);
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+            border-bottom: 1px solid var(--vscode-border);
+            z-index: 10;
+        }
+
+        .top-bar-left, .top-bar-center, .top-bar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand {
+            font-weight: bold;
+            color: var(--vscode-brand);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        button {
+            background: transparent;
+            color: var(--vscode-text);
+            border: 1px solid transparent;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+
+        button svg { width: 14px; height: 14px; }
+
+        button:hover {
+            background: var(--vscode-hover);
+            border-color: var(--vscode-border);
+        }
+
+        button.primary {
+            background: var(--vscode-accent);
+            color: white;
+            border-color: var(--vscode-accent);
+        }
+        button.primary:hover { background: #005f9e; }
+
+        /* Contenedor Principal */
+        .main-container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 40px);
+            overflow: hidden;
+        }
+
+        /* Barra Lateral */
+        .sidebar {
+            width: 280px;
+            min-width: 200px;
+            background-color: var(--vscode-sidebar);
+            border-right: 1px solid var(--vscode-border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            padding: 10px 15px;
+            color: #888;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 20px;
+        }
+
+        /* Elementos del árbol */
+        .tree-node { display: flex; flex-direction: column; }
+
+        .tree-row {
+            display: flex;
+            align-items: center;
+            padding: 4px 5px 4px 10px;
+            cursor: pointer;
+            user-select: none;
+            font-size: 13px;
+            border: 1px solid transparent;
+        }
+
+        .tree-row:hover { background-color: var(--vscode-hover); }
+
+        .tree-row.active {
+            background-color: var(--vscode-active);
+            color: #fff;
+        }
+
+        .node-icon {
+            width: 20px;
+            text-align: center;
+            margin-right: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .node-icon svg { width: 14px; height: 14px; stroke-width: 2; }
+
+        .node-name {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            outline: none;
+        }
+
+        .node-name[contenteditable="true"] {
+            background-color: var(--vscode-input-bg) !important;
+            border: 1px solid var(--vscode-accent) !important;
+            padding: 0 4px;
+            color: var(--vscode-text);
+        }
+
+        .add-btn {
+            opacity: 0;
+            background: none;
+            border: none;
+            color: var(--vscode-text);
+            padding: 2px;
+        }
+
+        .tree-row:hover .add-btn { opacity: 1; }
+        .add-btn:hover { color: var(--vscode-accent); }
+
+        .children-container {
+            margin-left: 12px;
+            border-left: 1px solid var(--vscode-border);
+        }
+
+        /* Interfaz de nuevo archivo */
+        .new-file-form {
+            display: flex;
+            align-items: center;
+            padding: 4px 10px 4px 25px;
+            gap: 5px;
+            background-color: rgba(0, 0, 0, 0.05);
+        }
+
+        .new-file-form input {
+            background-color: var(--vscode-input-bg);
+            border: 1px solid var(--vscode-border);
+            color: var(--vscode-text);
+            padding: 3px 5px;
+            font-size: 12px;
+            outline: none;
+            border-radius: 2px;
+        }
+
+        .new-file-form input:focus { border-color: var(--vscode-accent); }
+        #in-name { width: 90px; }
+        #in-ext { width: 45px; }
+
+        .btn-confirm {
+            background: #28a745; color: white; border: none; padding: 2px 6px; border-radius: 2px; cursor: pointer;
+        }
+
+        /* Editor y Barra de Estado */
+        .editor-container {
+            flex: 1;
+            position: relative;
+            background-color: var(--vscode-bg);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* El bottom ahora es 22px para dejar espacio a la status bar */
+        #editor { position: absolute; top: 0; right: 0; bottom: 22px; left: 0; font-size: 15px; opacity: 0;}
+
+        /* STATS BAR */
+        .status-bar {
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 22px;
+            background-color: var(--vscode-accent);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end; /* Alineado a la derecha */
+            padding: 0 15px;
+            font-size: 12px;
+            gap: 20px;
+            z-index: 10;
+            display: none; /* Oculto por defecto */
+        }
+
+        .welcome-screen {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: #888; z-index: 5; background-color: var(--vscode-bg); pointer-events: none;
+        }
+
+        .welcome-screen svg { width: 80px; height: 80px; margin-bottom: 20px; opacity: 0.5; }
+        .welcome-screen h1 { font-size: 32px; margin-bottom: 10px; color: var(--vscode-brand); }
+        
+        #hidden-file-input { display: none; }
+
+        /* Menú Contextual */
+        .context-menu {
+            position: absolute;
+            display: none;
+            background: var(--vscode-input-bg);
+            border: 1px solid var(--vscode-border);
+            box-shadow: 0 4px 8px var(--shadow-menu);
+            z-index: 1000;
+            padding: 5px 0;
+            border-radius: 4px;
+            min-width: 140px;
+        }
+
+        .context-item {
+            padding: 8px 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            color: var(--vscode-text);
+        }
+
+        .context-item:hover {
+            background: var(--vscode-hover);
+        }
+        
+        .context-item.danger:hover {
+            color: #ff4d4d;
+        }
+
+        .context-item svg { width: 14px; height: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="top-bar">
+        <div class="top-bar-left">
+            <div class="brand"><i data-lucide="code-2"></i> WebSCode</div>
+        </div>
+        
+        <div class="top-bar-center">
+            <button onclick="editor.undo()" title="Deshacer"><i data-lucide="undo"></i> Deshacer</button>
+            <button onclick="editor.redo()" title="Rehacer"><i data-lucide="redo"></i> Rehacer</button>
+        </div>
+
+        <div class="top-bar-right">
+            <button onclick="toggleTheme()" title="Cambiar Tema"><i id="theme-icon" data-lucide="sun"></i></button>
+            <button onclick="document.getElementById('hidden-file-input').click()" title="Importar carpeta"><i data-lucide="folder-up"></i> Abrir Carpeta</button>
+            <button class="primary" onclick="exportToZip()" title="Exportar ZIP"><i data-lucide="package"></i> Exportar</button>
+            <button onclick="createRootFolder()"><i data-lucide="folder-plus"></i> + Carpeta</button>
+            <input type="file" id="hidden-file-input" webkitdirectory directory multiple>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="sidebar-title">Explorador</div>
+            <div class="tree-container" id="tree-root">
+                <!-- Árbol -->
+            </div>
+        </div>
+        <div class="editor-container">
+            <div id="editor"></div>
+            <!-- Nueva Barra de Estado -->
+            <div class="status-bar" id="status-bar">
+                <span id="stat-lines">Total lines: 0</span>
+                <span id="stat-chars">Long: 0</span>
+            </div>
+            
+            <div class="welcome-screen" id="welcome-screen">
+                <i data-lucide="code"></i>
+                <h1>WebSCode</h1>
+                <p>Selecciona un archivo en el explorador para empezar a editar</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menú Contextual (Click derecho) -->
+    <div id="context-menu" class="context-menu">
+        <div class="context-item" onclick="startRenameFromContext()">
+            <i data-lucide="edit"></i> Renombrar
+        </div>
+        <div class="context-item danger" onclick="deleteContextMenuNode()">
+            <i data-lucide="trash-2"></i> Eliminar
+        </div>
+    </div>
+
+    <script>
+        // Inicializar Iconos Lucide
+        lucide.createIcons();
+
+        // --- 1. CONFIGURACIÓN DEL EDITOR (ACE) ---
+        ace.config.set('basePath', 'https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/');
+        const editor = ace.edit("editor");
+        editor.setTheme("ace/theme/monokai"); 
+        editor.session.setMode("ace/mode/text");
+        editor.setOptions({
+            fontFamily: "'Consolas', 'Courier New', monospace",
+            fontSize: "14px",
+            showPrintMargin: false,
+            enableBasicAutocompletion: true,
+            enableLiveAutocompletion: true
+        });
+
+        const welcomeScreen = document.getElementById('welcome-screen');
+        const statusBar = document.getElementById('status-bar');
+
+        // --- MODO CLARO / OSCURO ---
+        let isDarkMode = true;
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            const themeIcon = document.getElementById('theme-icon');
+            if (isDarkMode) {
+                document.body.classList.remove('light-mode');
+               editor.setTheme("ace/theme/monokai");
+                themeIcon.setAttribute('data-lucide', 'sun');
+            } else {
+                document.body.classList.add('light-mode');
+                // Tema claro para el editor de código
+                editor.setTheme("ace/theme/chrome");
+                themeIcon.setAttribute('data-lucide', 'moon');
+            }
+            lucide.createIcons();
+        }
+
+        // --- ACTUALIZAR ESTADÍSTICAS ---
+        function updateStats() {
+            if (!activeFileId) return;
+            const text = editor.getValue();
+            const lines = editor.session.getLength();
+            const chars = text.length;
+            
+            document.getElementById('stat-lines').innerText = `Total lines: ${lines}`;
+            document.getElementById('stat-chars').innerText = `Long: ${chars}`;
+        }
+
+        // --- 2. SISTEMA DE ARCHIVOS VIRTUAL (VFS) ---
+        let vfs = {}; 
+        let activeFileId = null;
+        let contextNodeId = null; // Guardar id para menú contextual
+
+        function generateId() { return Math.random().toString(36).substring(2, 10); }
+
+        function createRootFolder() {
+            let name = "Nueva Carpeta";
+            let count = 1;
+            while (Object.values(vfs).some(n => n.parentId === null && n.name === name)) {
+                name = `Nueva Carpeta ${count++}`;
+            }
+            const id = generateId();
+            vfs[id] = { id, parentId: null, type: 'folder', name, expanded: true, showAddForm: false, isEditing: false };
+            renderTree();
+        }
+
+        function createNode(parentId, name, type, content = "", ext = "") {
+            const id = generateId();
+            vfs[id] = { id, parentId, type, name, ext, content, expanded: true, showAddForm: false, isEditing: false };
+            return id;
+        }
+
+        // --- 3. RENDERIZADO DEL ÁRBOL UI ---
+        const treeRootEl = document.getElementById('tree-root');
+
+        function renderTree() {
+            treeRootEl.innerHTML = '';
+            const rootNodes = Object.values(vfs).filter(n => n.parentId === null);
+            
+            rootNodes.sort((a, b) => {
+                if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+                return a.name.localeCompare(b.name);
+            });
+
+            rootNodes.forEach(node => treeRootEl.appendChild(buildNodeHTML(node)));
+            lucide.createIcons(); // Recargar iconos después de modificar el DOM
+        }
+
+        function getFileIcon(ext) {
+            const map = {
+                'js': 'file-json-2', 'ts': 'file-json-2', 'html': 'file-code-2', 'css': 'paint-bucket', 
+                'py': 'file-code', 'c': 'file-code', 'cpp': 'file-code', 'cs': 'file-code',
+                'rb': 'file-code', 'go': 'file-code', 'pas': 'file-code', 'json': 'file-json',
+                'txt': 'file-text', 'md': 'file-text'
+            };
+            return map[ext?.toLowerCase()] || 'file';
+        }
+
+        function buildNodeHTML(node) {
+            const container = document.createElement('div');
+            container.className = 'tree-node';
+
+            const row = document.createElement('div');
+            row.className = `tree-row ${activeFileId === node.id ? 'active' : ''}`;
+            
+            const icon = document.createElement('span');
+            icon.className = 'node-icon';
+            
+            if (node.type === 'folder') {
+                icon.innerHTML = `<i data-lucide="${node.expanded ? 'folder-open' : 'folder'}"></i>`;
+            } else {
+                icon.innerHTML = `<i data-lucide="${getFileIcon(node.ext)}"></i>`;
+            }
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'node-name';
+            nameSpan.innerText = node.type === 'file' && node.ext ? `${node.name}.${node.ext}` : node.name;
+
+            // Manejo del estado de Edición (Renombrar)
+            if (node.isEditing) {
+                nameSpan.contentEditable = true;
+                
+                // Enfocar y seleccionar el texto después de que el DOM se haya renderizado
+                setTimeout(() => {
+                    nameSpan.focus();
+                    const selection = window.getSelection();
+                    const range = document.createRange();
+                    range.selectNodeContents(nameSpan);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                }, 10);
+
+                nameSpan.onblur = () => finishRename(node, nameSpan);
+                nameSpan.onkeydown = (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        nameSpan.blur(); // Dispara finishRename
+                    }
+                };
+            }
+
+            // Click Izquierdo: Abrir o expandir
+            row.onclick = (e) => {
+                e.stopPropagation();
+                // Si estamos editando, ignorar el click para no interrumpir
+                if (node.isEditing) return;
+
+                if (node.type === 'folder') {
+                    node.expanded = !node.expanded;
+                    renderTree();
+                } else {
+                    openFile(node.id);
+                }
+            };
+
+            // Click Derecho: Menú Contextual
+            row.oncontextmenu = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                contextNodeId = node.id;
+                const menu = document.getElementById('context-menu');
+                menu.style.display = 'block';
+                menu.style.left = `${e.clientX}px`;
+                menu.style.top = `${e.clientY}px`;
+            };
+
+            row.appendChild(icon);
+            row.appendChild(nameSpan);
+
+            // Botón '+' solo para carpetas
+            if (node.type === 'folder') {
+                const addBtn = document.createElement('button');
+                addBtn.className = 'add-btn';
+                addBtn.innerHTML = '<i data-lucide="plus"></i>';
+                addBtn.title = "Nuevo Archivo";
+                addBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    node.showAddForm = !node.showAddForm;
+                    if(node.showAddForm) node.expanded = true;
+                    renderTree();
+                };
+                row.appendChild(addBtn);
+            }
+
+            container.appendChild(row);
+
+            // Renderizar hijos de carpeta
+            if (node.type === 'folder' && node.expanded) {
+                const childrenContainer = document.createElement('div');
+                childrenContainer.className = 'children-container';
+
+                if (node.showAddForm) {
+                    const formDiv = document.createElement('div');
+                    formDiv.className = 'new-file-form';
+                    formDiv.innerHTML = `
+                        <input type="text" id="in-name-${node.id}" placeholder="Nombre" autocomplete="off" autofocus onkeydown="if(event.key === 'Enter') submitNewFile('${node.id}', event)">
+                        <span style="color:var(--vscode-text);">.</span>
+                        <input type="text" id="in-ext-${node.id}" placeholder="ext" autocomplete="off" onkeydown="if(event.key === 'Enter') submitNewFile('${node.id}', event)">
+                        <button class="btn-confirm" onclick="submitNewFile('${node.id}', event)"><i data-lucide="check" style="width:12px;height:12px;"></i></button>
+                    `;
+                    formDiv.onclick = e => e.stopPropagation();
+                    childrenContainer.appendChild(formDiv);
+                }
+
+                const children = Object.values(vfs).filter(n => n.parentId === node.id);
+                children.sort((a, b) => {
+                    if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+                    return a.name.localeCompare(b.name);
+                });
+
+                children.forEach(child => childrenContainer.appendChild(buildNodeHTML(child)));
+                container.appendChild(childrenContainer);
+            }
+
+            return container;
+        }
+
+        // --- LÓGICA DE RENOMBRADO ---
+        function startRenameFromContext() {
+            document.getElementById('context-menu').style.display = 'none';
+            if (!contextNodeId || !vfs[contextNodeId]) return;
+            
+            vfs[contextNodeId].isEditing = true;
+            renderTree();
+        }
+
+        function finishRename(node, spanElement) {
+            node.isEditing = false;
+            spanElement.contentEditable = false;
+            
+            const newNameFull = spanElement.innerText.trim();
+            const oldFullName = node.type === 'file' && node.ext ? `${node.name}.${node.ext}` : node.name;
+
+            if (newNameFull && newNameFull !== oldFullName) {
+                const isDuplicate = Object.values(vfs).some(n => n.parentId === node.parentId && n.id !== node.id && (n.type === 'file' && n.ext ? `${n.name}.${n.ext}` : n.name) === newNameFull);
+                
+                if (isDuplicate) {
+                    alert("Ya existe un elemento con ese nombre aquí.");
+                } else {
+                    if (node.type === 'file') {
+                        const lastDot = newNameFull.lastIndexOf('.');
+                        if (lastDot > 0) {
+                            node.name = newNameFull.substring(0, lastDot);
+                            node.ext = newNameFull.substring(lastDot + 1);
+                        } else if (lastDot === 0) { // ej: ".gitignore"
+                            node.name = "";
+                            node.ext = newNameFull.substring(1);
+                        } else {
+                            node.name = newNameFull;
+                            node.ext = "";
+                        }
+                        if (activeFileId === node.id) editor.session.setMode(getAceMode(node.ext));
+                    } else {
+                        node.name = newNameFull;
+                    }
+                }
+            }
+            renderTree();
+        }
+
+        // --- CREAR ARCHIVO NUEVO ---
+        function submitNewFile(folderId, event) {
+            event.stopPropagation();
+            const nameInput = document.getElementById(`in-name-${folderId}`).value.trim();
+            let extInput = document.getElementById(`in-ext-${folderId}`).value.trim().toLowerCase();
+            
+            if (!nameInput) return;
+            if (extInput.startsWith('.')) extInput = extInput.substring(1);
+
+            const newFileId = createNode(folderId, nameInput, 'file', "", extInput);
+            vfs[folderId].showAddForm = false;
+            
+            renderTree();
+            openFile(newFileId);
+        }
+
+        // --- MAPEO DE LENGUAJES ---
+        function getAceMode(ext) {
+            const map = {
+                'c': 'c_cpp', 'cpp': 'c_cpp', 'h': 'c_cpp', 'cs': 'csharp',
+                'py': 'python', 'js': 'javascript', 'mjs': 'javascript', 'ts': 'typescript',
+                'html': 'html', 'htm': 'html', 'css': 'css',
+                'pas': 'pascal', 'pp': 'pascal', 'rb': 'ruby', 'go': 'golang',
+                'json': 'json', 'xml': 'xml', 'txt': 'text', 'md': 'markdown'
+            };
+            return `ace/mode/${map[ext] || 'text'}`;
+        }
+
+        // --- ABRIR ARCHIVO ---
+        function openFile(fileId) {
+            activeFileId = fileId;
+            const fileNode = vfs[fileId];
+            
+            welcomeScreen.style.display = 'none';
+            editor.container.style.opacity = '1';
+            statusBar.style.display = 'flex'; // Mostrar barra de estadísticas
+            
+            editor.setValue(fileNode.content, -1);
+            editor.session.setMode(getAceMode(fileNode.ext));
+            editor.focus();
+
+            updateStats(); // Actualizar las labels
+            renderTree(); 
+        }
+
+        // Auto-guardado y Stats
+        editor.session.on('change', () => {
+            if (activeFileId && vfs[activeFileId]) {
+                vfs[activeFileId].content = editor.getValue();
+                updateStats(); // Actualizar labels al escribir
+            }
+        });
+
+        // --- MENÚ CONTEXTUAL / ELIMINAR ---
+        document.addEventListener('click', () => {
+            document.getElementById('context-menu').style.display = 'none';
+        });
+
+        function deleteContextMenuNode() {
+            document.getElementById('context-menu').style.display = 'none';
+            if (!contextNodeId) return;
+            
+            // Borrar recursivamente si es carpeta
+            function removeNodeAndChildren(id) {
+                Object.values(vfs).filter(n => n.parentId === id).forEach(child => removeNodeAndChildren(child.id));
+                delete vfs[id];
+            }
+            
+            removeNodeAndChildren(contextNodeId);
+
+            // Si borramos el archivo actual o la carpeta que lo contenía, cerramos el editor
+            if (activeFileId === contextNodeId || !vfs[activeFileId]) {
+                activeFileId = null;
+                editor.setValue("", -1);
+                welcomeScreen.style.display = 'flex';
+                editor.container.style.opacity = '0';
+                statusBar.style.display = 'none'; // Ocultar barra si no hay archivo
+            }
+            
+            contextNodeId = null;
+            renderTree();
+        }
+
+        // --- IMPORTAR PC ---
+        const fileInput = document.getElementById('hidden-file-input');
+        fileInput.addEventListener('change', async (e) => {
+            const files = e.target.files;
+            if (files.length === 0) return;
+
+            vfs = {}; activeFileId = null;
+            welcomeScreen.style.display = 'flex';
+            statusBar.style.display = 'none';
+            editor.setValue("", -1); editor.container.style.opacity = '0';
+            let pathMap = { "": null }; 
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const parts = file.webkitRelativePath.split('/');
+                const fileName = parts.pop();
+                
+                let currentParentId = null;
+                let currentPath = "";
+
+                for (const part of parts) {
+                    const newPath = currentPath ? `${currentPath}/${part}` : part;
+                    if (!pathMap[newPath]) {
+                        pathMap[newPath] = createNode(currentParentId, part, 'folder');
+                    }
+                    currentParentId = pathMap[newPath];
+                    currentPath = newPath;
+                }
+
+                const lastDotIdx = fileName.lastIndexOf('.');
+                let name = fileName, ext = "";
+                if (lastDotIdx > 0) {
+                    name = fileName.substring(0, lastDotIdx);
+                    ext = fileName.substring(lastDotIdx + 1);
+                } else if (lastDotIdx === 0) { // Archivos como .gitignore
+                    name = "";
+                    ext = fileName.substring(1);
+                }
+                const content = await file.text();
+                createNode(currentParentId, name, 'file', content, ext);
+            }
+            renderTree();
+            fileInput.value = ''; 
+        });
+
+        // --- EXPORTAR ZIP ---
+        function exportToZip() {
+            if (Object.keys(vfs).length === 0) {
+                alert("No hay archivos para exportar."); return;
+            }
+            const zip = new JSZip();
+            function addToZip(parentId, currentFolder) {
+                const children = Object.values(vfs).filter(n => n.parentId === parentId);
+                children.forEach(child => {
+                    if (child.type === 'folder') {
+                        addToZip(child.id, currentFolder.folder(child.name));
+                    } else {
+                        const fullName = child.ext ? `${child.name}.${child.ext}` : child.name;
+                        currentFolder.file(fullName, child.content);
+                    }
+                });
+            }
+            addToZip(null, zip);
+            zip.generateAsync({ type: "blob" }).then(function(content) {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(content);
+                a.download = "WebSCode_Project.zip";
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            });
+        }
+    </script>
+</body>
+</html>
